@@ -1,273 +1,122 @@
-# Open Claw Continuous Work Skill
+# Open Claw Continuous Work
 
-一个让 Codex/OpenClaw 更适合长期自动工作的 skill。它的目标是减少“一句话动一下”的体验：先确认目标和完成标准，然后持续执行安全的下一步，定期整理上下文，遇到真正阻塞或高风险操作时再回来问用户。
+同一套持续工作规则，可以粘贴到对话、加入项目指令，或作为 Skill 安装。适合批量处理文件、调试、调研和跨助手接力。保留原来的技能名，已有安装可以直接更新。
 
-`open-claw-continuous-work` 适合 Windows 上的 OpenClaw/Codex 使用，尤其适合调试、安装配置、浏览器操作、文件修改、跑测试、修 bug、实现功能、长期排查问题等多步骤任务。
+## 通用模板
 
-`open-claw-continuous-work` is a Codex/OpenClaw skill for long-running autonomous work. It helps an agent move beyond "one user message, one action" by establishing a clear goal, continuously executing safe next steps, managing context, avoiding stalls, and reporting results with evidence.
+1. 复制[持续工作通用指令](templates/continuous-work.md)到能接收文本指令的助手中。
+2. 发送你的目标和限制。需要填写示例或更换助手时，使用[任务与交接模板](templates/task-and-handoff.md)。
+3. 交接时一并提供必要材料。不同助手未必共享文件、授权或聊天记录。
 
-This skill is especially useful when using OpenClaw or Codex on Windows for tasks such as debugging, project setup, UI navigation, browser work, file editing, test runs, and implementation work that should continue until completion instead of stopping after every small step.
-
-## Windows Compatibility
-
-Yes, this skill can be used on Windows. It is a plain Codex/OpenClaw skill made of text files, so it does not depend on macOS-specific binaries or scripts.
-
-It supports native Windows, WSL, macOS, and Linux. If an AI assistant says this skill is "Linux-only", that is a mistaken interpretation. The skill should adapt its commands to PowerShell, CMD, Git Bash, WSL, macOS, or Linux depending on the active environment.
-
-Windows users only need to copy the whole `open-claw-continuous-work` folder into the local skills directory:
+只使用对话时可以直接粘贴下面的简版，把最后一行替换成自己的任务。
 
 ```text
-%USERPROFILE%\.codex\skills\open-claw-continuous-work\
+在已有授权和预算内持续推进，直到逐项验证通过或确实受阻。
+遇到问题先换方法，能独立完成的部分先做。不要停在计划或进度汇报。
+恢复时核对实际状态，避免重复提交。只报告实际做过和验证过的事。
+无法继续时留下已完成项、证据、阻塞点和下一步。收到暂停要求立即停止新操作。
+任务｜将我提供的三份会议记录整理成一张行动表，按原文核对负责人和截止日，缺失处标为待确认。
 ```
 
-The folder should contain:
+## 放进项目指令
+
+经项目维护者同意，把通用指令合并进已有文件，保留原有规则。按实际使用的客户端选一处即可。无需同时加载多份相同内容。
+
+| 客户端 | 项目指令入口 |
+| --- | --- |
+| [Codex](https://learn.chatgpt.com/docs/agent-configuration/agents-md)、[Cursor](https://cursor.com/docs/context/rules) | `AGENTS.md` |
+| [Claude Code](https://code.claude.com/docs/en/memory) | `CLAUDE.md` |
+| [Gemini CLI](https://geminicli.com/docs/cli/gemini-md/) | `GEMINI.md` |
+| [GitHub Copilot](https://docs.github.com/en/copilot/how-tos/configure-custom-instructions/add-repository-instructions) | `.github/copilot-instructions.md` |
+
+## 使用 Skill
+
+支持 [Agent Skills](https://agentskills.io/specification) 的客户端可使用[技能目录](open-claw-continuous-work/)。该目录内只有文本文件。按客户端支持的方式启用后，用下面的请求试跑。
 
 ```text
-%USERPROFILE%\.codex\skills\open-claw-continuous-work\SKILL.md
-%USERPROFILE%\.codex\skills\open-claw-continuous-work\agents\openai.yaml
+用 $open-claw-continuous-work 修复导出 CSV 后中文乱码的问题。
+拿含中文和逗号的样例导出，在目标软件中打开核对，再跑相关测试。
+用中文汇报，不要提交或推送代码。
 ```
 
-Then restart OpenClaw/Codex or reload skills. To use it, call the skill at the beginning of the task:
+目标清楚时，无需单独列出验收清单。助手会根据现有信息选择可验证的标准并开始工作。只有不同选择会显著影响结果或权限时，才会追问。
 
-```text
-使用 open-claw-continuous-work，一直工作直到完成。开始前先确认目标、完成标准和不能碰的范围。
-```
+## 安装
 
-Note: this is not a background daemon or a system-level always-on switch. It is a task mode. Mention `open-claw-continuous-work` whenever you want the agent to work autonomously for that task.
+下载仓库后，复制**直接包含 `SKILL.md` 的内层文件夹** `open-claw-continuous-work` 到对应目录。不要复制外层 `open-claw-continuous-work-main`。如果客户端已经识别旧版，直接在原位置更新，避免出现同名副本。
 
-### Common Windows Installation Mistake
+| 客户端 | Windows 用户目录 | macOS、Linux 或 WSL 用户目录 |
+| --- | --- | --- |
+| [Codex](https://learn.chatgpt.com/docs/build-skills) | `%USERPROFILE%\.agents\skills\` | `~/.agents/skills/` |
+| [OpenClaw](https://docs.openclaw.ai/tools/skills) | `%USERPROFILE%\.openclaw\skills\` | `~/.openclaw/skills/` |
 
-If you download the repository as a zip from GitHub, the extracted folder may look like this:
+以实际运行客户端的系统和配置为准。已使用 `~/.codex/skills/` 的 Codex 用户可以保留已识别的安装位置。Windows 原生客户端和 WSL 中的客户端可能使用不同的用户目录。
 
-```text
-open-claw-continuous-work-main\
-  README.md
-  open-claw-continuous-work\
-    SKILL.md
-    agents\
-      openai.yaml
-```
-
-Do not put `open-claw-continuous-work-main` directly into your skills directory. Put the inner `open-claw-continuous-work` folder there.
-
-Correct:
-
-```text
-%USERPROFILE%\.codex\skills\open-claw-continuous-work\SKILL.md
-```
-
-Wrong:
-
-```text
-%USERPROFILE%\.codex\skills\open-claw-continuous-work-main\open-claw-continuous-work\SKILL.md
-```
-
-After fixing the folder layout, restart OpenClaw/Codex or reload skills.
-
-## Quick Start
-
-1. Copy the whole `open-claw-continuous-work` folder into your skills directory.
-2. Restart OpenClaw/Codex or reload skills.
-3. Start a task with:
-
-```text
-使用 open-claw-continuous-work，一直工作直到完成。开始前先确认目标、完成标准和不能碰的范围。
-```
-
-Windows skill path:
-
-```text
-%USERPROFILE%\.codex\skills\open-claw-continuous-work\
-```
-
-macOS/Linux skill path:
-
-```text
-~/.codex/skills/open-claw-continuous-work/
-```
-
-## Who This Is For
-
-Use this skill if you want an AI agent to:
-
-- Keep working across many steps instead of waiting after every action.
-- Ask fewer routine questions while still respecting safety boundaries.
-- Clarify what "done" means before starting.
-- Keep a compact checkpoint for long tasks.
-- Recover after context loss, restart, or handoff.
-- Avoid repeating the same failed action over and over.
-- Report final results with evidence, not just confidence.
-
-## Core Idea
-
-The skill gives the agent a practical operating contract:
-
-- **Goal contract**: confirm the goal, completion criteria, verification method, scope boundaries, and stop conditions.
-- **Continuous Work loop**: act, observe, update the plan, check for stalls, keep going.
-- **Context checkpoint**: maintain `OPENCLAW_CONTEXT.md` for long work.
-- **Safety boundaries**: local reversible actions are okay; destructive, external, paid, credential, deployment, push, or publish actions require user confirmation.
-- **Evidence discipline**: completion must be verified with tests, logs, screenshots, command output, UI state, or other observable proof.
-
-## What It Does
-
-The skill gives the agent a working protocol for:
-
-- Confirming the task goal and completion criteria before starting.
-- Checking available tools, operating system, shell, permissions, and constraints.
-- Continuing autonomously through safe local steps.
-- Asking the user only when a decision, permission, credential, or risky action is required.
-- Creating compact context checkpoints for long tasks.
-- Resuming from `OPENCLAW_CONTEXT.md` after context loss, restart, or handoff.
-- Detecting repeated loops, stalls, and low-progress behavior.
-- Retrying failures carefully without getting stuck.
-- Verifying completion with evidence instead of assumptions.
-- Delivering a clear final summary of changes, checks, limits, and next use.
-
-## Why This Exists
-
-Some OpenClaw/Codex workflows can feel like the agent only moves after each user message. That is frustrating for tasks that naturally require many steps: inspect files, run commands, debug errors, edit code, rerun tests, check UI behavior, and summarize the outcome.
-
-This skill turns those tasks into a continuous loop:
-
-1. Clarify the goal.
-2. Determine what "done" means.
-3. Act on the next safe step.
-4. Observe the result.
-5. Update the plan.
-6. Compress context when needed.
-7. Keep going until completion, a real blocker, or a safety boundary.
-
-## Installation
-
-Copy the entire `open-claw-continuous-work` folder into your Codex/OpenClaw skills directory.
-
-On Windows, the final layout should look like this:
-
-```text
-%USERPROFILE%\.codex\skills\open-claw-continuous-work\SKILL.md
-%USERPROFILE%\.codex\skills\open-claw-continuous-work\agents\openai.yaml
-```
-
-On macOS or Linux, the layout is usually:
-
-```text
-~/.codex/skills/open-claw-continuous-work/SKILL.md
-~/.codex/skills/open-claw-continuous-work/agents/openai.yaml
-```
-
-After copying the folder, restart OpenClaw/Codex or reload skills so the new skill is discovered.
-
-## How To Use
-
-Call the skill at the start of a task where you want autonomous progress:
-
-```text
-使用 open-claw-continuous-work，帮我完成这个任务。你要一直自动推进，直到完成或真的遇到阻塞，不要每一步都等我确认。
-```
-
-Short version:
-
-```text
-用 open-claw-continuous-work，一直做直到完成。
-```
-
-If your client supports `$SkillName` syntax:
-
-```text
-使用 $open-claw-continuous-work，一直工作直到完成。
-```
-
-## Recommended Prompt Pattern
-
-For best results, give the agent a clear goal contract:
-
-```text
-使用 open-claw-continuous-work。
-
-目标：修复登录按钮点击后没有反应的问题。
-完成标准：
-1. 点击登录按钮后能进入 dashboard。
-2. 控制台没有相关错误。
-3. 本地测试或手动验证通过。
-
-限制：
-- 不要自动提交或推送代码。
-- 不要删除用户数据。
-- 用中文汇报进度。
-```
-
-If you do not provide completion criteria, the skill tells the agent to ask:
-
-```text
-我先确认一下：这次任务的目标是什么，做到什么算完成，有没有不能碰的范围或必须保留的东西？
-```
-
-## Long-Running Context Management
-
-For long tasks, the skill tells the agent to maintain a compact checkpoint named:
-
-```text
-OPENCLAW_CONTEXT.md
-```
-
-The checkpoint can include:
-
-- Goal
-- Completion criteria
-- User preferences
-- Current state
-- Key decisions
-- Evidence and verification results
-- Changed files
-- Blockers
-- Next 1-3 actions
-
-This prevents context from growing endlessly and makes recovery easier if the session restarts or the task is handed off to another agent.
-
-## Safety Boundaries
-
-The skill allows routine local actions such as reading files, editing task-relevant files, running tests, starting local dev servers, checking logs, and making reversible project-level changes.
-
-It tells the agent to ask before actions such as:
-
-- Deleting or overwriting many files.
-- Running destructive commands.
-- Installing system-wide software.
-- Changing OS-level security settings.
-- Committing, pushing, publishing, deploying, or sending external messages.
-- Spending money or consuming paid resources beyond normal expected usage.
-- Entering credentials, secrets, 2FA codes, personal data, or private keys.
-
-## Designed For Windows/OpenClaw Work
-
-The skill includes Windows-specific guidance:
-
-- Identify whether the shell is PowerShell, CMD, Git Bash, or WSL.
-- Avoid blindly applying macOS/Linux commands in a Windows shell.
-- Verify paths, quoting, environment variables, and process handling.
-- Distinguish Windows paths from WSL/Linux or remote paths.
-
-## Included Files
+安装后，检查文件夹结构是否与下图一致。
 
 ```text
 open-claw-continuous-work/
 ├── SKILL.md
+├── references/
+│   └── runtime.md
 └── agents/
     └── openai.yaml
 ```
 
-`SKILL.md` contains the full behavior protocol.
+在 Codex 中输入 `$open-claw-continuous-work` 查找技能。若未出现，重新加载或重启客户端。OpenClaw 用户可以运行以下命令检查识别状态。
 
-`agents/openai.yaml` contains UI-facing metadata for the skill.
+```sh
+openclaw skills info open-claw-continuous-work
+```
 
-## Status
+## 执行时会发生什么
 
-The skill has been validated with the Codex skill validator:
+| 场景 | 助手应当怎样处理 |
+| --- | --- |
+| 一项检查缺少访问权限 | 先完成其余独立工作，再说明具体缺什么。 |
+| 测试连续报同一错误 | 缩小复现范围或换一种诊断方式，避免原样反复运行。 |
+| 点击提交后超时 | 先查目标系统是否已有记录。结果不明时保留待核实状态，避免重复提交。 |
+| 你问“进度怎么样” | 简短汇报后继续。说“先暂停，只汇报”则停止新操作，说明仍在运行的任务。 |
+| 命令成功但文件为空 | 核对文件内容，继续排查，不能仅凭退出码宣告完成。 |
+
+持续工作不会扩大授权范围。删除数据、系统级安装、付费、提交、推送、部署和对外发送等操作需要明确授权。已经授权且目标和影响没有变化的步骤无需反复确认。
+
+## 断点续做
+
+长任务需要交接时，助手可在任务目录维护一份 `OPENCLAW_CONTEXT.md`，记录目标、限制、验证结果、改动、待核实的操作以及接下来要做的事。若不适合写文件，则在对话中总结。不要把凭证或私密记录放进交接文件或提交到仓库。
 
 ```text
-Skill is valid!
+只整理这次任务的交接记录，保存到 OPENCLAW_CONTEXT.md 后暂停。
 ```
+
+下次在同一工作目录开始会话时，可以这样继续。
+
+```text
+用 $open-claw-continuous-work 从 OPENCLAW_CONTEXT.md 接着做。
+先核对当前文件和运行中的任务，再完成剩余检查，沿用之前的限制。
+```
+
+## 跨轮执行与定时任务
+
+保存交接文件有助于恢复任务。自动开始下一轮或定时执行需要客户端提供相应功能。使用支持 Goal 的客户端时，可以在聊天输入框里尝试以下命令，先查看当前目标，避免重复创建。
+
+- [Codex Goals](https://developers.openai.com/cookbook/examples/codex/using_goals_in_codex) 示例为 `/goal 修复 CSV 导出并用中文样例验证，保留全部现有测试，只做本地修改`。
+- [OpenClaw Goals](https://docs.openclaw.ai/tools/goal) 示例为 `/goal start 修复 CSV 导出并用中文样例验证，保留全部现有测试，只做本地修改`。
+
+目标显示为 active 时，仍要检查是否出现了新的执行记录。有些旧版 OpenClaw 能保存目标，却缺少后来合入的[回合结束后继续执行机制](https://github.com/openclaw/openclaw/pull/167897)。遇到停工时，先检查当前任务、权限、预算和已有进程，详见[运行时排查](open-claw-continuous-work/references/runtime.md)。
+
+## English quick start
+
+For any text-based agent, paste the [Chinese instructions](templates/continuous-work.md) and supply your task. For clients supporting skills, copy the inner `open-claw-continuous-work/` directory into your client's skills directory. Use `~/.agents/skills/` for Codex or `~/.openclaw/skills/` for OpenClaw with default settings. On native Windows, use `%USERPROFILE%` for the home directory. Update an existing recognized copy in place.
+
+```text
+Use $open-claw-continuous-work to fix the CSV export.
+Verify that Chinese text and embedded commas survive a round trip.
+Run the relevant tests. Keep changes local.
+```
+
+The agent works through independent steps, checks uncertain submissions before retrying, and reports what it verified. Destructive, paid and externally visible actions need clear authorization. Ask for a handoff to save progress in `OPENCLAW_CONTEXT.md` where appropriate. Resume in the same workspace and verify live state before continuing. Scheduling future runs requires a separate scheduler.
 
 ## License
 
-No license has been selected yet. Add a license before publishing publicly if you want others to reuse, modify, or redistribute this skill.
+No license has been selected.

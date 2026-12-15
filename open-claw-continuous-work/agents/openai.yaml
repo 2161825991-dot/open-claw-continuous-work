@@ -1,4 +1,4 @@
 interface:
   display_name: "Open Claw Continuous Work"
-  short_description: "Keep OpenClaw working autonomously through multi-step tasks on Windows, WSL, macOS, or Linux."
-  default_prompt: "Use this skill when you want OpenClaw to keep working continuously on a task until it is complete. It supports Windows; adapt commands to the active shell and only ask for help when truly blocked."
+  short_description: "Resume multi-step work and verify each requested outcome"
+  default_prompt: "Use $open-claw-continuous-work to carry this task through verification, resuming from any relevant checkpoint and asking only when blocked."
