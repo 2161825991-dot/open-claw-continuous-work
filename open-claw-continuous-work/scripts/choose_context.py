@@ -7,24 +7,24 @@ import sys
 MODES = ("manual", "auto", "current", "custom")
 TEXT = {
     "zh": (
-        "本次任务如何管理上下文？",
-        "前两项在 60% 时保存，75% 时尝试压缩。压缩 3 次或空间不足时交接。",
+        "对话太长时，怎么办？",
+        "选前两项，助手会先记下进度。换对话时只带上继续工作需要的信息。",
         (
-            "手动接力 · 生成摘要后暂停，由我开新对话",
-            "自动接力 · 允许在同一工作区开新对话并发送摘要继续",
-            "仅当前对话 · 不主动压缩或开新对话",
-            "自定义 · 返回聊天设置阈值和接力方式",
+            "先给我一份进度说明，我自己开新对话（推荐）",
+            "让助手开新对话，带上进度接着做",
+            "只在这里做，不换对话",
+            "我自己设置，回到聊天里填",
         ),
         "确认选择", "取消",
     ),
     "en": (
-        "How should this task manage context?",
-        "First two modes save at 60%, try compaction at 75% and hand off after 3 compactions or low space.",
+        "What if this chat gets too long?",
+        "The first two options save your progress. Only the details needed to continue go into the next chat.",
         (
-            "Manual · Pause with a summary for me to transfer",
-            "Automatic · Allow a fresh chat in this workspace with the summary to continue",
-            "Current chat · No requested compaction or new chat",
-            "Custom · Set thresholds and handoff mode in chat",
+            "Give me a summary. I will start a new chat.",
+            "Start a new chat with the summary and keep going.",
+            "Stay in this chat.",
+            "Let me choose the details in chat.",
         ),
         "Confirm", "Cancel",
     ),

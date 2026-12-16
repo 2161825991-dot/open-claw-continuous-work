@@ -1,4 +1,4 @@
 interface:
   display_name: "Open Claw Continuous Work"
-  short_description: "Resume multi-step work and verify each requested outcome"
-  default_prompt: "Use $open-claw-continuous-work to let me choose how to manage context before starting, then carry the task through verification."
+  short_description: "Keep working, save progress and check the result"
+  default_prompt: "Use $open-claw-continuous-work to ask what to do if this chat gets too long, then finish the task and check the result."

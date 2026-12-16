@@ -1,32 +1,37 @@
 ---
 name: open-claw-continuous-work
-description: Let the user choose a context policy before carrying a multi-step task through execution, recovery and verification across agent clients, including Codex and OpenClaw. Use for autonomous follow-through ("持续工作", "一直做到完成", "别每一步都问我", "keep going until done"), resuming interrupted work ("从断点继续"), preparing a task handoff, or managing context pressure ("压缩上下文", "换新对话继续"). For a status, plan or summary alone, stay within that request.
+description: Ask what to do if the chat gets too long, then keep working on a multi-step task until the result is verified or the work is blocked. Use for autonomous follow-through ("持续工作", "一直做到完成", "别每一步都问我", "keep going until done"), resuming interrupted work ("从断点继续"), preparing a task handoff, or managing context pressure ("压缩上下文", "换新对话继续"). For a status, plan or summary alone, stay within that request.
 ---
 
 # Open Claw Continuous Work
 
 After the startup choice, keep working while an authorized step can advance the user's goal. A progress update, a plan, a checkpoint or a failed attempt is never by itself a reason to end the turn.
 
-## Choose a context policy before starting work
+## Ask before starting a new task
 
 For each new continuous task, **wait for the user's choice before doing any task work**. This takes precedence over the execution loop. Only read the request, available capabilities, skill instructions and a matching saved choice for a resumed task. Do not inspect task inputs, run jobs, edit files or start a worker yet. Standalone questions, status, pause, cancellation and handoff-only requests do not need a menu.
 
 An explicit mode already supplied for this task counts as the choice. Reuse the confirmed policy for the same task across compactions and handoffs. Follow later changes immediately. Never treat an example, an unfilled template, a previous unrelated task or a note alone as authorization.
 
-Ask **“How should this task manage context?”** in the user's language. Explain that the first two modes save at 60%, try compaction at 75% and hand off after three confirmed compactions or early under pressure. Offer one single-select question:
+Use everyday words in the user's language in the picker, progress updates, summaries and final answer. Avoid labels like “context policy”, “handoff threshold”, “上下文策略” and “自动接力”. Show the choices first. Keep percentages out of the initial menu. Explain the detailed settings only on request or for Custom.
 
-1. **Manual handoff** (`manual`, recommended) — prepare a summary and pause for the user to move it. Never open or message a new chat.
-2. **Automatic handoff** (`auto`) — allow creating one new chat per transfer in this workspace and sending the summary to continue. If unsupported, fall back to manual handoff.
-3. **Current chat only** (`current`) — skip proactive context management and transfers. The client may still compact automatically. On real risk of overflow, provide a short status and pause.
-4. **Custom** — ask for checkpoint %, compaction %, confirmed count and manual or automatic handoff. Offer 60 / 75 / 3 as editable values. Require 0 < checkpoint < compaction < 85 and a positive integer count. Resolve missing or invalid fields before starting. Leave the 85% emergency rule and unknown-usage fallback unchanged.
+Ask **“对话太长时，怎么办？”** or **“What if this chat gets too long?”** Use these four options. Keep the internal mode names out of user-facing text.
+
+1. **先给我一份进度说明，我自己开新对话（推荐）** / Give me a summary. I will start a new chat. (`manual`) Pause at transfer. Never open or message a new chat.
+2. **让助手开新对话，带上进度接着做** / Start a new chat with the summary and keep going. (`auto`) One new chat per transfer within this workspace. Fall back to the first option if unavailable.
+3. **只在这里做，不换对话** / Stay in this chat. (`current`) Skip proactive compaction and transfers. The client may still compact automatically. On real risk of overflow, give a short update and pause.
+4. **我自己设置，回到聊天里填** / Let me choose the details in chat. Ask when to save progress, when to shorten the chat, how many times to do that, and who should start the next chat. Offer 60%, 75% and 3 times. Require 0 < save < shorten < 85 and a positive integer count. Resolve missing or invalid fields before starting. Keep the emergency and unknown-usage rules unchanged.
+
+Accept earlier wording such as 手动接力, 自动接力, 仅当前对话 and 自定义 when the user chooses it explicitly.
 
 Use the first available interface, once per pending question.
 
 - Prefer a native interactive choice tool such as `request_user_input`, `request_user_input_async` or `AskUserQuestion` when exposed. Use the tool's declared schema. If limited to three buttons, offer Custom via free text or a submenu. A tool acknowledgement only means the question was displayed. Wait for a submitted answer.
-- Without native choices, on a permitted, user-facing local desktop with Python 3, optionally run [the desktop chooser](scripts/choose_context.py) from this skill folder with `--lang zh` or `--lang en`. Never launch it on a remote, isolated or unattended host. Accept only JSON status `selected` with a known concrete mode. For `needs_input`, ask the custom question in chat. On `unavailable` use text. Keep an open dialog pending without relaunching.
+- If the client has no picker and the user has a local desktop, run the matching script from this skill's own folder when permitted. On Windows use [choose_context.ps1](scripts/choose_context.ps1) with `powershell.exe -NoProfile -STA -File "<absolute path to choose_context.ps1>" -Lang zh`. No Python is needed. On macOS or Linux use [choose_context.py](scripts/choose_context.py) with `python3 "<absolute path to choose_context.py>" --lang zh`. Use `en` for English. Quote paths with spaces. Do not run a desktop picker on a headless, remote or unattended host. In WSL, prefer chat unless a local desktop is available.
+- For either script, accept only JSON status `selected` with a known mode. For `needs_input`, ask the custom question in chat. On `unavailable`, missing dependencies or a policy that prevents launch, offer the numbered menu. Do not change system settings. Wait for the existing window if still open. On `cancelled` or a dismissed window, stay idle.
 - Otherwise show the same numbered menu in chat. Wait for a number or clear answer. Dismissal, cancellation, silence, timeout, an invalid result or a preselected item never starts work. Do not open a second prompt after cancellation.
 
-Once submitted, briefly echo the mode and effective values where applicable, retain them for this task and proceed immediately. This selection controls only context handling. Respect separate tool permissions and all other task limits.
+Once submitted, briefly say what you will do, remember the choice for this task and proceed immediately. This selection controls only context handling. Respect separate tool permissions and all other task limits.
 
 ## Start or resume
 
