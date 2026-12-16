@@ -1,0 +1,30 @@
+{
+  "work": ["important", "auto", "stages"],
+  "mode": ["manual", "auto", "current", "custom"],
+  "report": ["milestones", "10m", "30m", "end"],
+  "time": ["until_done", "hour", "custom"],
+  "zh": {
+    "title": "这次你希望我怎么工作？",
+    "hint": "选好后再开始。付款、删除重要文件、对外发送等仍需你明确同意。",
+    "questions": ["怎么做？", "对话太长时怎么办？", "什么时候告诉你进度？", "最多做多久？"],
+    "work": ["我来做，重要的事先问你", "我自己做完，最后给你结果", "每做完一段，等你检查再继续"],
+    "mode": ["我整理好进度，你开新对话", "我开新对话，带上进度接着做", "只在这里做，不换对话", "自己设置，回到聊天里填"],
+    "report": ["有重要进展时", "每 10 分钟", "每 30 分钟", "只在结束时"],
+    "time": ["做到完成，或确实做不下去", "最多 1 小时", "自己设置，回到聊天里填"],
+    "remember": "记住我的选择，下次直接用",
+    "start": "开始工作",
+    "cancel": "取消"
+  },
+  "en": {
+    "title": "How should I work on this task?",
+    "hint": "Payments, deleting important files and sending messages still need your permission.",
+    "questions": ["How should I work?", "If this chat gets too long", "Progress updates", "Time limit"],
+    "work": ["Ask me about important decisions", "Work independently through completion", "Wait for my review after each stage"],
+    "mode": ["Give me a summary so I can start a new chat", "Start a new chat with the summary and continue", "Stay in this chat", "Set details in chat"],
+    "report": ["At milestones", "Every 10 minutes", "Every 30 minutes", "At the end only"],
+    "time": ["Until done or blocked", "Up to 1 hour", "Set a limit in chat"],
+    "remember": "Remember my choices for future tasks",
+    "start": "Start work",
+    "cancel": "Cancel"
+  }
+}

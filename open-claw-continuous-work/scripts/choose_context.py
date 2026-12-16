@@ -1,109 +1,167 @@
-"""Optional local chooser. Print one JSON result. Never run the task or persist a choice."""
+"""Work settings for macOS and Linux. The picker never starts a task."""
 import argparse
 import json
+import os
+from pathlib import Path
 import subprocess
 import sys
+import tempfile
 
-MODES = ("manual", "auto", "current", "custom")
-TEXT = {
-    "zh": (
-        "对话太长时，怎么办？",
-        "选前两项，助手会先记下进度。换对话时只带上继续工作需要的信息。",
-        (
-            "先给我一份进度说明，我自己开新对话（推荐）",
-            "让助手开新对话，带上进度接着做",
-            "只在这里做，不换对话",
-            "我自己设置，回到聊天里填",
-        ),
-        "确认选择", "取消",
-    ),
-    "en": (
-        "What if this chat gets too long?",
-        "The first two options save your progress. Only the details needed to continue go into the next chat.",
-        (
-            "Give me a summary. I will start a new chat.",
-            "Start a new chat with the summary and keep going.",
-            "Stay in this chat.",
-            "Let me choose the details in chat.",
-        ),
-        "Confirm", "Cancel",
-    ),
-}
+HERE = Path(__file__).resolve().parent
+PANEL = json.loads((HERE / "settings.json").read_text(encoding="utf-8"))
+FIELDS = ("work", "mode", "report", "time")
+NUMBERS = ("save_at", "compact_at", "after", "minutes")
+PREFS = Path.home() / ".config" / "open-claw-continuous-work" / "preferences.json"
 
-MAC_DIALOG = """
-on run argv
-    set choices to items 5 thru 8 of argv
-    set answer to choose from list choices with title (item 1 of argv) with prompt (item 2 of argv) OK button name (item 3 of argv) cancel button name (item 4 of argv) without multiple selections allowed and empty selection allowed
-    if answer is false then return "cancel"
-    repeat with i from 1 to 4
-        if (item 1 of answer) is (item i of choices) then return i as text
-    end repeat
-    return "cancel"
-end run
-"""
+
+def valid(settings):
+    if not isinstance(settings, dict) or set(settings) != set(FIELDS + NUMBERS):
+        return False
+    for key in FIELDS:
+        if key == "time" and settings[key] == "minutes":
+            continue
+        if settings[key] not in PANEL[key] or settings[key] == "custom":
+            return False
+    if not all(type(settings[k]) is int for k in NUMBERS):
+        return False
+    minutes = settings["minutes"]
+    return (0 < settings["save_at"] < settings["compact_at"] < 85
+            and 1 <= settings["after"] <= 2147483647
+            and ((settings["time"] == "until_done" and minutes == 0)
+                 or (settings["time"] == "hour" and minutes == 60)
+                 or (settings["time"] == "minutes" and 1 <= minutes <= 2147483647)))
+
+
+def read_saved():
+    try:
+        if PREFS.is_symlink() or PREFS.stat().st_size > 4096:
+            return None
+        data = json.loads(PREFS.read_text(encoding="utf-8-sig"))
+        return data if valid(data) else None
+    except (OSError, ValueError):
+        return None
+
+
+def save(settings):
+    if not valid(settings):
+        raise ValueError("Incomplete choices")
+    PREFS.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    temp = tempfile.NamedTemporaryFile(mode="w", dir=PREFS.parent, delete=False)
+    try:
+        with temp:
+            json.dump(settings, temp)
+        os.replace(temp.name, PREFS)
+    finally:
+        Path(temp.name).unlink(missing_ok=True)
 
 
 def mac_dialog(text):
-    title, help_text, labels, ok, cancel = text
-    args = ["/usr/bin/osascript", "-e", MAC_DIALOG, title, help_text, ok, cancel, *labels]
-    result = subprocess.run(args, capture_output=True, text=True, check=True)
-    code = result.stdout.strip()
-    return MODES[int(code) - 1] if code in ("1", "2", "3", "4") else None
+    result = subprocess.run(
+        ["/usr/bin/osascript", "-l", "JavaScript", str(HERE / "mac_panel.js"),
+         json.dumps(text, ensure_ascii=False)], capture_output=True, text=True, check=True)
+    return json.loads(result.stdout)
 
 
 def tk_dialog(text):
     import tkinter as tk
     from tkinter import ttk
-
-    title, help_text, labels, ok, cancel = text
     try:
         root = tk.Tk()
     except tk.TclError as exc:
         raise RuntimeError("Desktop unavailable") from exc
-    root.title(title)
+    root.title(text["title"])
     box = ttk.Frame(root, padding=20)
     box.pack(fill="both", expand=True)
-    ttk.Label(box, text=help_text, wraplength=460).pack(anchor="w", pady=(0, 12))
-    selected = tk.StringVar(root, value="")
+    ttk.Label(box, text=text["hint"], wraplength=410).pack(anchor="w", pady=(0, 8))
+    controls = []
+    for field, question in zip(FIELDS, text["questions"]):
+        ttk.Label(box, text=question).pack(anchor="w", pady=(8, 2))
+        widget = ttk.Combobox(box, values=text[field], state="readonly", width=46)
+        widget.current(0)
+        widget.pack(fill="x")
+        controls.append(widget)
+    remember = tk.BooleanVar(root, value=False)
+    ttk.Checkbutton(box, text=text["remember"], variable=remember).pack(anchor="w", pady=16)
     result = None
 
     def confirm():
         nonlocal result
-        if selected.get() in MODES:
-            result = selected.get()
-            root.destroy()
+        result = {"indices": [c.current() for c in controls], "remember": remember.get()}
+        root.destroy()
 
-    footer = ttk.Frame(box)
-    button = ttk.Button(footer, text=ok, command=confirm, state="disabled")
-    for mode, label in zip(MODES, labels):
-        ttk.Radiobutton(box, text=label, variable=selected, value=mode,
-                        command=lambda: button.configure(state="normal")).pack(anchor="w", pady=5)
-    footer.pack(fill="x", pady=(14, 0))
-    button.pack(side="right")
-    ttk.Button(footer, text=cancel, command=root.destroy).pack(side="right", padx=8)
+    ttk.Button(box, text=text["start"], command=confirm).pack(side="right")
+    ttk.Button(box, text=text["cancel"], command=root.destroy).pack(side="right", padx=8)
     root.bind("<Escape>", lambda event: root.destroy())
     root.mainloop()
     return result
 
 
+def selected(settings, source):
+    return {"status": "selected", "source": source, **settings}
+
+
+def consume(choice, preview=False):
+    if choice is None:
+        return {"status": "cancelled"}
+    indices = choice["indices"]
+    if len(indices) != 4 or type(choice["remember"]) is not bool:
+        raise ValueError("Invalid form")
+    values = {}
+    for key, i in zip(FIELDS, indices):
+        if type(i) is not int or not 0 <= i < len(PANEL[key]):
+            raise ValueError("Invalid selection")
+        values[key] = PANEL[key][i]
+    values.update(save_at=60, compact_at=75, after=3,
+                  minutes=60 if values["time"] == "hour" else 0)
+    remember = choice["remember"] and not preview
+    if preview:
+        return {"status": "preview", **values}
+    if "custom" in values.values():
+        return {"status": "needs_input", "remember": remember, **values}
+    result = selected(values, "dialog")
+    if remember:
+        try:
+            save(values)
+            result["saved"] = True
+        except OSError:
+            result["saved"] = False
+    return result
+
+
+def handle(args):
+    if args.action == "reset":
+        PREFS.unlink(missing_ok=True)
+        return {"status": "reset"}
+    if args.action == "save":
+        data = {k: getattr(args, k) for k in FIELDS + NUMBERS}
+        if not valid(data):
+            return {"status": "invalid"}
+        save(data)
+        return {"status": "saved"}
+    if args.action in ("read", "choose"):
+        saved = read_saved()
+        if saved:
+            return selected(saved, "saved")
+        if args.action == "read":
+            return {"status": "unset"}
+    dialog = mac_dialog if sys.platform == "darwin" else tk_dialog
+    return consume(dialog(PANEL[args.lang]), args.action == "preview")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--lang", choices=TEXT, default="zh")
+    parser.add_argument("--lang", choices=("zh", "en"), default="zh")
+    parser.add_argument("--action", choices=("choose", "read", "edit", "preview", "save", "reset"),
+                        default="choose")
+    for key in FIELDS + NUMBERS:
+        parser.add_argument("--" + key.replace("_", "-"), type=int if key in NUMBERS else str)
     args = parser.parse_args()
     try:
-        dialog = mac_dialog if sys.platform == "darwin" else tk_dialog
-        mode = dialog(TEXT[args.lang])
+        response = handle(args)
     except KeyboardInterrupt:
-        mode = None
-    except (ImportError, OSError, RuntimeError, subprocess.SubprocessError):
-        print(json.dumps({"status": "unavailable"}))
-        return
-    if mode == "custom":
-        response = {"status": "needs_input"}
-    elif mode in MODES:
-        response = {"status": "selected", "mode": mode}
-    else:
         response = {"status": "cancelled"}
+    except (ImportError, OSError, RuntimeError, ValueError, TypeError, KeyError, subprocess.SubprocessError):
+        response = {"status": "unavailable"}
     print(json.dumps(response))
 
 

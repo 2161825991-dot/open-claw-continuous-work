@@ -1,4 +1,4 @@
 interface:
   display_name: "Open Claw Continuous Work"
-  short_description: "Keep working, save progress and check the result"
-  default_prompt: "Use $open-claw-continuous-work to ask what to do if this chat gets too long, then finish the task and check the result."
+  short_description: "Choose how to work, save progress and verify results"
+  default_prompt: "Use $open-claw-continuous-work to use my work settings or ask for them, then carry out the task and verify each result."

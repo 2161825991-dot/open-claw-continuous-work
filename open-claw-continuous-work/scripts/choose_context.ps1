@@ -1,91 +1,160 @@
-﻿# Windows PowerShell 5.1. Save as UTF-8 with BOM so Chinese labels display correctly.
-param([ValidateSet('zh', 'en')][string]$Lang = 'zh')
-
+﻿# Windows PowerShell 5.1 or later, no Python required.
+param(
+    [ValidateSet('zh','en')][string]$Lang = 'zh',
+    [ValidateSet('choose','read','edit','preview','save','reset')][string]$Action = 'choose',
+    [string]$Work, [string]$Mode, [string]$Report, [string]$Time,
+    [int]$SaveAt, [int]$CompactAt, [int]$After, [int]$Minutes
+)
 $ErrorActionPreference = 'Stop'
+$panel = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'settings.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$fields = 'work','mode','report','time'
+$prefPath = Join-Path $HOME '.config/open-claw-continuous-work/preferences.json'
 
-function Get-ChoiceResult {
-    param([string]$Choice)
-    switch ($Choice) {
-        'manual' { return @{ status = 'selected'; mode = 'manual' } }
-        'auto' { return @{ status = 'selected'; mode = 'auto' } }
-        'current' { return @{ status = 'selected'; mode = 'current' } }
-        'custom' { return @{ status = 'needs_input' } }
-        default { return @{ status = 'cancelled' } }
+function Test-Settings {
+    param($Data)
+    if ($null -eq $Data) { return $false }
+    $numbers = 'save_at','compact_at','after','minutes'
+    if ($Data -is [hashtable]) { $names = $Data.Keys } else { $names = $Data.PSObject.Properties.Name }
+    if (@($names).Count -ne 8) { return $false }
+    foreach ($key in $fields) {
+        $allowed = $panel.$key
+        if ($key -eq 'time') { $allowed = $allowed + 'minutes' }
+        if ($key -cnotin $names -or $Data.$key -isnot [string] -or
+            $Data.$key -cnotin $allowed -or $Data.$key -eq 'custom') { return $false }
+    }
+    foreach ($key in $numbers) {
+        if ($key -cnotin $names -or ($Data.$key -isnot [int] -and $Data.$key -isnot [long]) -or
+            $Data.$key -gt [int]::MaxValue) { return $false }
+    }
+    return ($Data.save_at -gt 0 -and $Data.save_at -lt $Data.compact_at -and
+            $Data.compact_at -lt 85 -and $Data.after -gt 0 -and
+            (($Data.time -eq 'hour' -and $Data.minutes -eq 60) -or
+             ($Data.time -eq 'until_done' -and $Data.minutes -eq 0) -or
+             ($Data.time -eq 'minutes' -and $Data.minutes -gt 0)))
+}
+
+function Read-Settings {
+    try {
+        $file = Get-Item -LiteralPath $prefPath -Force
+        if ($file.Length -gt 4096 -or ($file.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return }
+        $data = Get-Content -LiteralPath $prefPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        if (Test-Settings $data) {
+            $settings = @{}
+            foreach ($item in $data.PSObject.Properties) { $settings[$item.Name] = $item.Value }
+            return $settings
+        }
+    } catch { return }
+}
+
+function Save-Settings {
+    param($Data)
+    if (-not (Test-Settings $Data)) { throw 'Invalid preferences' }
+    $dir = Split-Path $prefPath -Parent
+    [void][IO.Directory]::CreateDirectory($dir)
+    $tmp = Join-Path $dir ([IO.Path]::GetRandomFileName())
+    try {
+        [IO.File]::WriteAllText($tmp, (ConvertTo-Json $Data -Compress))
+        if ([IO.File]::Exists($prefPath)) { [IO.File]::Replace($tmp, $prefPath, [System.Management.Automation.Language.NullString]::Value) }
+        else { [IO.File]::Move($tmp, $prefPath) }
+    } finally {
+        if ([IO.File]::Exists($tmp)) { [IO.File]::Delete($tmp) }
     }
 }
 
-function Show-ContextChoice {
-    param([string]$Language)
+function Show-WorkSettings {
+    param($Text)
     Add-Type -AssemblyName PresentationFramework
     $markup = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         WindowStartupLocation="CenterScreen" SizeToContent="WidthAndHeight"
         ResizeMode="NoResize" Background="White" FontSize="15">
-  <StackPanel Width="440" Margin="24,20">
-    <TextBlock Name="Question" FontSize="21" FontWeight="SemiBold" TextWrapping="Wrap"/>
+  <StackPanel Width="425" Margin="24,20">
+    <StackPanel.Resources>
+      <Style TargetType="ComboBox">
+        <Setter Property="Padding" Value="8,5"/>
+        <Setter Property="Margin" Value="0,4,0,12"/>
+      </Style>
+    </StackPanel.Resources>
+    <TextBlock Name="Question" FontSize="21" FontWeight="SemiBold"/>
     <TextBlock Name="Hint" Margin="0,8,0,14" Foreground="#475569" TextWrapping="Wrap"/>
-    <StackPanel Name="Options">
-      <StackPanel.Resources>
-        <Style TargetType="RadioButton">
-          <Setter Property="Margin" Value="0,8"/>
-          <Setter Property="VerticalContentAlignment" Value="Center"/>
-        </Style>
-      </StackPanel.Resources>
-      <RadioButton Name="ManualOption" Tag="manual"/>
-      <RadioButton Name="AutoOption" Tag="auto"/>
-      <RadioButton Name="CurrentOption" Tag="current"/>
-      <RadioButton Name="CustomOption" Tag="custom"/>
-    </StackPanel>
+    <TextBlock Name="Qwork"/><ComboBox Name="work"/>
+    <TextBlock Name="Qmode"/><ComboBox Name="mode"/>
+    <TextBlock Name="Qreport"/><ComboBox Name="report"/>
+    <TextBlock Name="Qtime"/><ComboBox Name="time"/>
+    <CheckBox Name="Remember" Margin="0,4,0,4" IsChecked="False"/>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
       <Button Name="CancelChoice" IsCancel="True" MinWidth="90" Padding="12,5"/>
-      <Button Name="ConfirmChoice" IsEnabled="False" IsDefault="True"
-              MinWidth="90" Margin="10,0,0,0" Padding="12,5"/>
+      <Button Name="ConfirmChoice" IsDefault="True" MinWidth="90" Margin="10,0,0,0" Padding="12,5"/>
     </StackPanel>
   </StackPanel>
 </Window>
 '@
     $window = [System.Windows.Markup.XamlReader]::Parse($markup)
     $window.Title = 'Open Claw Continuous Work'
+    $window.FindName('Question').Text = $Text.title
+    $window.FindName('Hint').Text = $Text.hint
+    $window.FindName('Remember').Content = $Text.remember
+    $window.FindName('CancelChoice').Content = $Text.cancel
     $confirm = $window.FindName('ConfirmChoice')
-    if ($Language -eq 'zh') {
-        $window.FindName('Question').Text = '对话太长时，怎么办？'
-        $window.FindName('Hint').Text = '选前两项，助手会先记下进度。换对话时只带上继续工作需要的信息。'
-        $window.FindName('ManualOption').Content = '先给我一份进度说明，我自己开新对话（推荐）'
-        $window.FindName('AutoOption').Content = '让助手开新对话，带上进度接着做'
-        $window.FindName('CurrentOption').Content = '只在这里做，不换对话'
-        $window.FindName('CustomOption').Content = '我自己设置，回到聊天里填'
-        $window.FindName('CancelChoice').Content = '取消'
-        $confirm.Content = '确认选择'
-    } else {
-        $window.FindName('Question').Text = 'What if this chat gets too long?'
-        $window.FindName('Hint').Text = 'The first two options save your progress. Only the details needed to continue go into the next chat.'
-        $window.FindName('ManualOption').Content = 'Give me a summary. I will start a new chat.'
-        $window.FindName('AutoOption').Content = 'Start a new chat with the summary and keep going.'
-        $window.FindName('CurrentOption').Content = 'Stay in this chat.'
-        $window.FindName('CustomOption').Content = 'Let me choose the details in chat.'
-        $window.FindName('CancelChoice').Content = 'Cancel'
-        $confirm.Content = 'Confirm'
-    }
-    $options = $window.FindName('Options').Children
-    foreach ($option in $options) {
-        $option.Add_Checked({ $confirm.IsEnabled = $true })
+    $confirm.Content = $Text.start
+    for ($i=0; $i -lt $fields.Count; $i++) {
+        $key = $fields[$i]
+        $window.FindName("Q$key").Text = $Text.questions[$i]
+        $control = $window.FindName($key)
+        $control.ItemsSource = $Text.$key
+        $control.SelectedIndex = 0
     }
     $confirm.Add_Click({ $window.DialogResult = $true })
-    if ($window.ShowDialog() -eq $true) {
-        foreach ($option in $options) {
-            if ($option.IsChecked -eq $true) { return $option.Tag }
-        }
+    if ($window.ShowDialog() -ne $true) { return }
+    $choice = @{ remember = ($window.FindName('Remember').IsChecked -eq $true) }
+    foreach ($key in $fields) {
+        $index = $window.FindName($key).SelectedIndex
+        if ($index -lt 0 -or $index -ge $panel.$key.Count) { return }
+        $choice[$key] = $panel.$key[$index]
     }
+    return $choice
 }
 
-try {
-    if ($env:OS -ne 'Windows_NT' -or -not [Environment]::UserInteractive) {
-        $result = @{ status = 'unavailable' }
-    } else {
-        $choice = Show-ContextChoice -Language $Lang
-        $result = Get-ChoiceResult -Choice $choice
+function Get-WorkSettings {
+    if ($Action -eq 'reset') {
+        if ([IO.File]::Exists($prefPath)) { [IO.File]::Delete($prefPath) }
+        return @{ status='reset' }
     }
-} catch {
-    $result = @{ status = 'unavailable' }
+    if ($Action -eq 'save') {
+        $data = @{work=$Work;mode=$Mode;report=$Report;time=$Time;save_at=$SaveAt;compact_at=$CompactAt;after=$After;minutes=$Minutes}
+        if (-not (Test-Settings $data)) { return @{status='invalid'} }
+        Save-Settings $data
+        return @{status='saved'}
+    }
+    if ($Action -in 'read','choose') {
+        $data = Read-Settings
+        if ($data) { return $data + @{status='selected';source='saved'} }
+        if ($Action -eq 'read') { return @{status='unset'} }
+    }
+    if ($env:OS -ne 'Windows_NT' -or -not [Environment]::UserInteractive) {
+        return @{status='unavailable'}
+    }
+    $data = Show-WorkSettings $panel.$Lang
+    if ($null -eq $data) { return @{status='cancelled'} }
+    $remember = $data.remember
+    $data.Remove('remember')
+    $data.save_at = 60
+    $data.compact_at = 75
+    $data.after = 3
+    $data.minutes = if ($data.time -eq 'hour') { 60 } else { 0 }
+    if ($Action -eq 'preview') { return $data + @{status='preview'} }
+    if ($data.mode -eq 'custom' -or $data.time -eq 'custom') {
+        return $data + @{status='needs_input';remember=$remember}
+    }
+    if (-not (Test-Settings $data)) { return @{status='invalid'} }
+    $outcome = $data + @{status='selected';source='dialog'}
+    if ($remember) {
+        try { Save-Settings $data; $outcome.saved = $true }
+        catch { $outcome.saved = $false }
+    }
+    return $outcome
 }
+
+try { $result = Get-WorkSettings }
+catch { $result = @{status='unavailable'} }
 ConvertTo-Json -InputObject $result -Compress

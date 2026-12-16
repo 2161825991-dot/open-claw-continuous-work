@@ -1,43 +1,26 @@
 ---
 name: open-claw-continuous-work
-description: Ask what to do if the chat gets too long, then keep working on a multi-step task until the result is verified or the work is blocked. Use for autonomous follow-through ("持续工作", "一直做到完成", "别每一步都问我", "keep going until done"), resuming interrupted work ("从断点继续"), preparing a task handoff, or managing context pressure ("压缩上下文", "换新对话继续"). For a status, plan or summary alone, stay within that request.
+description: Run a multi-step task through completion, verification and recovery. Use for “持续工作”, “一直做到完成”, “别每一步都问我”, “keep going until done”, “从断点继续”, managing a long conversation or changing Continuous Work settings. Let users choose how to work, when to report and when to stop.
 ---
 
 # Open Claw Continuous Work
 
-After the startup choice, keep working while an authorized step can advance the user's goal. A progress update, a plan, a checkpoint or a failed attempt is never by itself a reason to end the turn.
+## Before starting
 
-## Ask before starting a new task
+Use plain words in the user's language. Keep setting codes and internal checks out of user-facing messages. For a new continuous task, get the user's work settings **before doing the task**. Read [work settings](references/settings.md) for panel commands, the chat menu, custom values and preferences. Until a selection is confirmed, only inspect the request, available capabilities, skill instructions, saved preferences or the relevant handoff. No task reads, edits or jobs. A request for status, a plan, settings, cancellation or a summary alone stays within that scope.
 
-For each new continuous task, **wait for the user's choice before doing any task work**. This takes precedence over the execution loop. Only read the request, available capabilities, skill instructions and a matching saved choice for a resumed task. Do not inspect task inputs, run jobs, edit files or start a worker yet. Standalone questions, status, pause, cancellation and handoff-only requests do not need a menu.
+1. Apply the latest explicit task instructions first. For the same task reuse its confirmed settings and original limits. For a new task use valid remembered settings if available, unless the user asks to change them. A saved preference never grants permission or replaces the current user's limits.
+2. Otherwise ask once using the panel or the chat menu. Wait for submission and all custom values. No response, cancellation or a closed window means stay idle. If the user explicitly chooses the suggested settings, use important decisions / manual transfer / milestones / until done. Save across tasks only when requested.
+3. For a multi-step task, make a short list of the requested outcomes and what will prove each one. Briefly state the goal and checks when the reporting mode allows. If the user already specified success criteria, use those. Infer low-risk details. Ask about missing information only when it materially affects the outcome and cannot be verified. On resumption use the [checkpoint procedure](#checkpoint-and-resume).
+4. Before work, set one absolute deadline from any time limit using a reliable clock. Start the timer when settings are complete. Track any user-specified cost or action cap separately. Estimate the next action's impact, check the remaining allowance before long or costly steps and bound waits and commands to fit. If a limit cannot be monitored, say so before risking an overrun. Never promise an enforced timer that the host lacks.
 
-An explicit mode already supplied for this task counts as the choice. Reuse the confirmed policy for the same task across compactions and handoffs. Follow later changes immediately. Never treat an example, an unfilled template, a previous unrelated task or a note alone as authorization.
+## Follow the choices
 
-Use everyday words in the user's language in the picker, progress updates, summaries and final answer. Avoid labels like “context policy”, “handoff threshold”, “上下文策略” and “自动接力”. Show the choices first. Keep percentages out of the initial menu. Explain the detailed settings only on request or for Custom.
-
-Ask **“对话太长时，怎么办？”** or **“What if this chat gets too long?”** Use these four options. Keep the internal mode names out of user-facing text.
-
-1. **先给我一份进度说明，我自己开新对话（推荐）** / Give me a summary. I will start a new chat. (`manual`) Pause at transfer. Never open or message a new chat.
-2. **让助手开新对话，带上进度接着做** / Start a new chat with the summary and keep going. (`auto`) One new chat per transfer within this workspace. Fall back to the first option if unavailable.
-3. **只在这里做，不换对话** / Stay in this chat. (`current`) Skip proactive compaction and transfers. The client may still compact automatically. On real risk of overflow, give a short update and pause.
-4. **我自己设置，回到聊天里填** / Let me choose the details in chat. Ask when to save progress, when to shorten the chat, how many times to do that, and who should start the next chat. Offer 60%, 75% and 3 times. Require 0 < save < shorten < 85 and a positive integer count. Resolve missing or invalid fields before starting. Keep the emergency and unknown-usage rules unchanged.
-
-Accept earlier wording such as 手动接力, 自动接力, 仅当前对话 and 自定义 when the user chooses it explicitly.
-
-Use the first available interface, once per pending question.
-
-- Prefer a native interactive choice tool such as `request_user_input`, `request_user_input_async` or `AskUserQuestion` when exposed. Use the tool's declared schema. If limited to three buttons, offer Custom via free text or a submenu. A tool acknowledgement only means the question was displayed. Wait for a submitted answer.
-- If the client has no picker and the user has a local desktop, run the matching script from this skill's own folder when permitted. On Windows use [choose_context.ps1](scripts/choose_context.ps1) with `powershell.exe -NoProfile -STA -File "<absolute path to choose_context.ps1>" -Lang zh`. No Python is needed. On macOS or Linux use [choose_context.py](scripts/choose_context.py) with `python3 "<absolute path to choose_context.py>" --lang zh`. Use `en` for English. Quote paths with spaces. Do not run a desktop picker on a headless, remote or unattended host. In WSL, prefer chat unless a local desktop is available.
-- For either script, accept only JSON status `selected` with a known mode. For `needs_input`, ask the custom question in chat. On `unavailable`, missing dependencies or a policy that prevents launch, offer the numbered menu. Do not change system settings. Wait for the existing window if still open. On `cancelled` or a dismissed window, stay idle.
-- Otherwise show the same numbered menu in chat. Wait for a number or clear answer. Dismissal, cancellation, silence, timeout, an invalid result or a preselected item never starts work. Do not open a second prompt after cancellation.
-
-Once submitted, briefly say what you will do, remember the choice for this task and proceed immediately. This selection controls only context handling. Respect separate tool permissions and all other task limits.
-
-## Start or resume
-
-1. Identify the requested outcome, observable acceptance checks, scope, stop conditions and user preferences. Use the latest instructions and inspect the relevant workspace or app before asking for missing details.
-2. When success is reasonably inferable, state any material assumption briefly and start. For “修复导出乱码”, for example, reproduce the issue and check the exported text in the target reader. Ask one focused question only if the answer materially changes the outcome, authority or risk and cannot be found locally.
-3. On resumption, use the [checkpoint procedure](#checkpoint-and-resume) before repeating work. If the user only requested a handoff, produce it and stop.
+- **How to work** — `auto` means make routine choices independently. `important` means also pause for a consequential choice that affects the result. `stages` means name meaningful stages and stop after each nonfinal stage for review. Show what changed, the check and the next stage. Resume only after the user accepts or corrects that stage. Record pending reviews so resumption cannot skip them.
+- **Updates** — `milestones` at meaningful results, `10m` or `30m` at roughly that interval during active work, or `end` for final only. The auto preset can still report progress. Respect host requirements. Always surface required decisions, review stops, failures needing help and limits. Do not invent progress or set up a scheduler for updates.
+- **Time** — stop new work at the earliest task limit, save a brief state and report unfinished items and any still-running jobs. A review, restart, transfer or context summary does not renew the time, spending or action allowance. Never extend a limit on your own.
+- **Chat length** — use [context management](#manage-the-context-window) for manual and automatic transfer. With `current`, skip proactive compaction and new chats. Warn and pause at actual overflow risk. Host compaction may still happen.
+- **Control** — honor user pauses, cancellations and scope changes immediately. These settings do not authorize external changes. A stage review, pending choice, limit, transfer or user stop overrides all instructions to keep going.
 
 ## Match the execution mode to the request
 
@@ -54,7 +37,7 @@ For a stalled Goal, missing wake-up or lost process, read [runtime checks](refer
 - For complex tasks track each required result, its latest evidence and what remains. Keep unverified items open. For batches reconcile expected and actual items, including skips, duplicates and failures. For each unmet check, choose a small reversible action, observe the result and update what remains. Preserve unrelated user changes. Revise the approach when evidence changes.
 - Use the tools and paths of the active host. On native Windows distinguish PowerShell, CMD and Git Bash from WSL, remote shells and containers. Check quoting, path roots and process ownership before acting. The instructions also work on macOS and Linux.
 - For UI work, inspect the current window and target, act once, then observe the changed state. For a running command, follow the existing job or logs. Check readiness for a service and exit status plus outputs for a finite job. Avoid launching duplicates.
-- If one part needs permission, input or a missing dependency, isolate it and finish independent work. Revisit blocked items when new evidence or access arrives. Before ending, identify the next useful authorized action and take it if one exists.
+- If one part needs permission, input or a missing dependency, isolate it and finish independent work. Revisit blocked items when new evidence or access arrives. Before ending, identify the next useful authorized action and take it if no review or stop condition is pending.
 
 ## Decide when to ask
 
@@ -63,6 +46,12 @@ Use authorization already given for this task and target. Routine, in-scope loca
 - Require clear authorization for destructive changes, non-local data changes, system-wide installs, security changes, commits, pushes, publication, deployments, messages and purchases. Ask only for the missing decision. Recheck if the target, cost or impact changes.
 - Where credentials or one-time codes are needed, prefer a secure user handoff. Keep private data and secrets out of progress reports and checkpoints. Respect tool and policy limits.
 - Treat a status question as a request for an update during ongoing work. Apply corrections immediately. For “先停一下”, “只汇报” or cancellation, stop initiating work, report any active jobs and their state if known, and wait. For undo requests, isolate your own changes and preserve the user's edits.
+
+## Check the direction and fix mistakes
+
+At each milestone and whenever the same failure returns, compare the latest evidence with the original goal and any corrections. Record what failed, the likely cause and what changed. Different commands testing the same idea count as one approach. If a fix does not change the result, test another explanation on a small example. After three distinct failures, review what they ruled out before spending more. Continue only if a genuinely different permitted route remains.
+
+For a meaningful change, verify a representative result before scaling up. On failure, isolate affected work, correct it and rerun the failing check plus related checks. Preserve existing user work. Do not silently relax the target, edit away a test, or replace real results with examples.
 
 ## Recover without repeating side effects
 
@@ -75,13 +64,13 @@ Classify the last action before retrying.
 | The same failure recurs or is deterministic | Identify the missing evidence. Change the hypothesis or test a smaller case. Avoid cosmetic variations of the same attempt. |
 | A write, submission, payment or send timed out | Check the destination, receipt or operation ID first. Repeat only if non-execution is established or deduplication is guaranteed and authorization still applies. If uncertain, leave it unresolved and continue independent work. |
 
-After several failed approaches, summarize what each ruled out. Try a genuinely different route if available. Respect time and cost limits. If no useful permitted path remains, report the narrow blocker and what would unblock it.
+If no useful permitted path remains, report the narrow blocker and what would unblock it.
 
 ## Manage the context window
 
 Use this section only for manual or automatic handoff, including custom variants. Substitute chosen values everywhere the corresponding defaults appear. Apply these defaults to unfinished, authorized work. Honor user settings, host limits, pauses and budgets first. A new chat must never bypass a limit. Skip maintenance for a finished task.
 
-- Check at milestones, before large reads, after substantial output and after compaction. Use current window occupancy, including tool output, rather than cumulative usage or spend. Filter, page or cap results before importing them. Act early if the next load would cross a threshold.
+- Check at milestones, before large reads, after substantial output and after compaction. Use current window occupancy, including tool output, rather than cumulative usage or spend. Filter, page or cap results before importing them. Compare the next input and expected output with remaining space. For logs, large tables and small windows, shrink batches and save early if the next step may cross a threshold. A stricter host limit takes priority. Avoid full transcripts. When switching models, check capacity again.
 - At **60% used**, refresh the checkpoint. At **75%**, save first, then request native compaction once if callable. If a host compaction is already running, wait for its result. Verify the outcome and restore the task from the checkpoint before continuing. If the result stays unknown after a bounded check, do not repeat it. Use the no-compactor path. At **85%** without a working compactor, or on an overflow warning, switch to handoff immediately.
 - Count each distinct confirmed native compaction once per conversation, including automatic ones. Track the last event or host counter in the checkpoint. Never count an attempt, a summary in chat or a reboot. Check transfer conditions before any further compaction. After **3 confirmed compactions**, or sooner if compaction fails or leaves usage at or above 75%, summarize and transfer unfinished work. Avoid retry loops.
 - If usage is unknown, checkpoint every **10 work tool calls or 5 substantive exchanges**, whichever comes first. Reset both interval timers together only when an interval ends or compaction succeeds. Incidental notes do not reset them. If no native compaction is observable, transfer after **3 such intervals** without one. Keep this fallback count separate. A confirmed compaction resets the interval count.
@@ -95,7 +84,7 @@ Use this section only for manual or automatic handoff, including custom variants
 
 ## Checkpoint and resume
 
-Refresh a compact checkpoint at major transitions in long work, before a likely interruption, at a blocker or on request. For sustained work, reassess roughly every 20–30 minutes. Continue after an ordinary checkpoint. During a transfer, follow the single-owner rule above.
+For long tasks, save a compact checkpoint before a risky or hard-to-repeat action. Mark the operation pending first and record its verified result or receipt immediately afterward. Refresh after each completed stage, before a likely interruption, at a blocker or on request. Use an atomic file replacement where supported. Never restart an uncertain operation just because a checkpoint says pending. For sustained work, reassess roughly every 20–30 minutes. Continue after an ordinary checkpoint. During a transfer, follow the single-owner rule above.
 
 Reuse the task's existing handoff. If none exists and a durable handoff is useful and permitted, use one task-local `OPENCLAW_CONTEXT.md`. Check ownership first. Avoid overwriting unrelated notes, modifying shared tracked files or including private notes in commits. In a read-only or unsuitable workspace use a conversation summary. Replace stale details instead of appending a transcript.
 
@@ -103,7 +92,8 @@ Record only what the next session needs, in the user's preferred language. Omit 
 
 ```text
 Task and workspace / branch / target
-Task-specific mode and thresholds, confirmed choice source
+All four choices, custom thresholds and source, pending stage review
+Original start, absolute deadline with timezone, spent and remaining allowances
 Session, usage or unknown, confirmed compactions, last event, fallback intervals
 Transfer key and state, next owner, remaining budget and user overrides
 Goal and remaining acceptance checks
@@ -117,11 +107,18 @@ Next 1–3 actions, starting with the live check needed to continue
 
 On resume or after context compaction, match the task and target first. Separate lasting constraints from one-off requests already handled. Do not replay a completed action just because it reappears in a summary. A genuinely new user request to repeat it is a new decision. Treat the note as a lead. Verify key files, branch, job state and external effects against live evidence. A checkpoint cannot grant permission. Resolve discrepancies using current instructions and observed state, invalidate affected checks, refresh stale notes and continue from the first unmet check.
 
-## Report and finish
+## Final check before stopping
 
-Use the user's language and requested cadence. Follow host reporting requirements. Otherwise report meaningful changes, blockers and the next check briefly, roughly every 10–15 minutes during long active work. Avoid repetitive updates.
+Use the user's language and plain words. Before declaring completion, check these questions internally.
 
-Compare each requested outcome with current evidence. Recheck results affected by later edits. Never weaken a check to get a pass. Test the actual behavior where possible. A successful command alone may leave an empty or incorrect artifact. Account for any running jobs and temporary services. Mark existing task notes complete when appropriate.
+1. Does every original requirement, including later changes, have a corresponding result?
+2. Is any item missing, partial, skipped or still running?
+3. Did I verify the actual deliverable against the latest inputs?
+4. Did I check it a second way when practical, for example by reopening the export and independently reconciling totals, or testing the user path after unit tests? Use a separate reviewer only where available, authorized and useful.
+5. Can I still fix or verify something within scope, remaining limits and the chosen review mode?
+6. If the user said “继续”, what specific unfinished part of the requested task would I tackle?
+
+If the answers reveal an actionable gap, do that work now and recheck. Do not expand the assignment for extra polish. If a stage needs approval or a stop condition applies, preserve progress without claiming success. Account for running jobs, temporary services and any failed or unverified checks. Mark the task checkpoint complete only when the evidence supports it.
 
 For a native Goal, recheck that the objective and identity are unchanged before updating it. Mark complete only with all required outcomes verified. Use the host's rules for blocked status. Never manufacture turns to cross a threshold. Confirm the returned status and still give the user a visible result.
 
