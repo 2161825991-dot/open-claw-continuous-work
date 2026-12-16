@@ -34,12 +34,28 @@ class SettingsTest(unittest.TestCase):
                 answer = chooser.consume(dict(indices=combo, remember=remember))
                 values = [g[i] for g, i in zip(groups, combo)]
                 self.assertEqual([answer[k] for k in chooser.FIELDS], values)
-                self.assertEqual(answer["status"], "needs_input" if "custom" in values else "selected")
-                self.assertEqual(self.path.exists(), remember and "custom" not in values)
+                expected = "needs_input" if "custom" in values else "selected"
+                if "check" in values:
+                    expected = "check_requested"
+                self.assertEqual(answer["status"], expected)
+                self.assertEqual(self.path.exists(), remember and expected == "selected")
                 if self.path.exists():
                     saved = chooser.read_saved()
                     self.assertEqual(saved["minutes"], 60 if values[-1] == "hour" else 0)
                     self.assertEqual([saved[k] for k in chooser.FIELDS], values)
+
+    def test_inspect_without_overwriting_existing_choice(self):
+        chooser.consume(dict(indices=[1, 2, 2, 0], remember=True))
+        before = self.path.read_bytes()
+        for state in ("available", "unavailable", "unknown"):
+            for lang in ("zh", "en"):
+                view = chooser.panel_text(lang, state, chooser.read_saved())
+                self.assertIn(view["capability"][state], view["questions"][1])
+                self.assertEqual(view["initial"], [1, 2, 2, 0])
+            result = chooser.consume(dict(indices=[2, 4, 1, 2], remember=True), handoff=state)
+            self.assertEqual(result["status"], "check_requested")
+            self.assertEqual(result["handoff"], state)
+            self.assertEqual(self.path.read_bytes(), before)
 
     def test_restore_edit_cancel_reset(self):
         from argparse import Namespace
@@ -61,7 +77,7 @@ class SettingsTest(unittest.TestCase):
         chooser.save(settings)
         self.assertEqual(chooser.read_saved(), settings)
         for invalid in ({"save_at":70}, {"compact_at":85}, {"minutes":0}, {"after":False},
-                        {"mode":"custom"}, {"time":"hour"}, {"task":"private"}, {"report":"typo"}):
+                        {"mode":"check"}, {"mode":"custom"}, {"time":"hour"}, {"task":"private"}, {"report":"typo"}):
             bad = dict(settings, **invalid)
             with self.assertRaises(ValueError):
                 chooser.save(bad)

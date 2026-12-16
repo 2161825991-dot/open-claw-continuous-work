@@ -19,7 +19,7 @@ function buildPanel(t) {
         const field = $.NSPopUpButton.alloc.initWithFramePullsDown(
             $.NSMakeRect(0, y - 30, 392, 28), false);
         t[key].forEach(title => { field.addItemWithTitle(title); });
-        field.selectItemAtIndex(0);
+        field.selectItemAtIndex(t.initial[i]);
         view.addSubview(field);
         return field;
     });

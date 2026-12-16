@@ -20,7 +20,7 @@ def valid(settings):
     for key in FIELDS:
         if key == "time" and settings[key] == "minutes":
             continue
-        if settings[key] not in PANEL[key] or settings[key] == "custom":
+        if settings[key] not in PANEL[key] or settings[key] in ("custom", "check"):
             return False
     if not all(type(settings[k]) is int for k in NUMBERS):
         return False
@@ -74,10 +74,10 @@ def tk_dialog(text):
     box.pack(fill="both", expand=True)
     ttk.Label(box, text=text["hint"], wraplength=410).pack(anchor="w", pady=(0, 8))
     controls = []
-    for field, question in zip(FIELDS, text["questions"]):
+    for field, question, initial in zip(FIELDS, text["questions"], text["initial"]):
         ttk.Label(box, text=question).pack(anchor="w", pady=(8, 2))
         widget = ttk.Combobox(box, values=text[field], state="readonly", width=46)
-        widget.current(0)
+        widget.current(initial)
         widget.pack(fill="x")
         controls.append(widget)
     remember = tk.BooleanVar(root, value=False)
@@ -100,7 +100,23 @@ def selected(settings, source):
     return {"status": "selected", "source": source, **settings}
 
 
-def consume(choice, preview=False):
+def panel_text(lang, handoff, saved=None):
+    # Only the current agent can inspect its chat tools. Never cache this result.
+    text = dict(PANEL[lang])
+    text["questions"] = list(text["questions"])
+    text["questions"][1] += " · " + text["capability"][handoff]
+    text["initial"] = [0] * len(FIELDS)
+    if saved:
+        custom = (saved["save_at"], saved["compact_at"], saved["after"]) != (60, 75, 3)
+        for i, field in enumerate(FIELDS):
+            value = saved[field]
+            if (field == "time" and value == "minutes") or (field == "mode" and custom and value != "current"):
+                value = "custom"
+            text["initial"][i] = PANEL[field].index(value)
+    return text
+
+
+def consume(choice, preview=False, handoff="unknown"):
     if choice is None:
         return {"status": "cancelled"}
     indices = choice["indices"]
@@ -116,6 +132,8 @@ def consume(choice, preview=False):
     remember = choice["remember"] and not preview
     if preview:
         return {"status": "preview", **values}
+    if values["mode"] == "check":
+        return {"status": "check_requested", "handoff": handoff, "remember": remember, **values}
     if "custom" in values.values():
         return {"status": "needs_input", "remember": remember, **values}
     result = selected(values, "dialog")
@@ -145,12 +163,15 @@ def handle(args):
         if args.action == "read":
             return {"status": "unset"}
     dialog = mac_dialog if sys.platform == "darwin" else tk_dialog
-    return consume(dialog(PANEL[args.lang]), args.action == "preview")
+    saved = read_saved() if args.action == "edit" else None
+    text = panel_text(args.lang, args.handoff, saved)
+    return consume(dialog(text), args.action == "preview", args.handoff)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--lang", choices=("zh", "en"), default="zh")
+    parser.add_argument("--handoff", choices=("available", "unavailable", "unknown"), default="unknown")
     parser.add_argument("--action", choices=("choose", "read", "edit", "preview", "save", "reset"),
                         default="choose")
     for key in FIELDS + NUMBERS:

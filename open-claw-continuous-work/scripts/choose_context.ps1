@@ -2,6 +2,7 @@
 param(
     [ValidateSet('zh','en')][string]$Lang = 'zh',
     [ValidateSet('choose','read','edit','preview','save','reset')][string]$Action = 'choose',
+    [ValidateSet('available','unavailable','unknown')][string]$Handoff = 'unknown',
     [string]$Work, [string]$Mode, [string]$Report, [string]$Time,
     [int]$SaveAt, [int]$CompactAt, [int]$After, [int]$Minutes
 )
@@ -20,7 +21,7 @@ function Test-Settings {
         $allowed = $panel.$key
         if ($key -eq 'time') { $allowed = $allowed + 'minutes' }
         if ($key -cnotin $names -or $Data.$key -isnot [string] -or
-            $Data.$key -cnotin $allowed -or $Data.$key -eq 'custom') { return $false }
+            $Data.$key -cnotin $allowed -or $Data.$key -in 'custom','check') { return $false }
     }
     foreach ($key in $numbers) {
         if ($key -cnotin $names -or ($Data.$key -isnot [int] -and $Data.$key -isnot [long]) -or
@@ -62,7 +63,7 @@ function Save-Settings {
 }
 
 function Show-WorkSettings {
-    param($Text)
+    param($Text, $Saved)
     Add-Type -AssemblyName PresentationFramework
     $markup = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -99,10 +100,19 @@ function Show-WorkSettings {
     $confirm.Content = $Text.start
     for ($i=0; $i -lt $fields.Count; $i++) {
         $key = $fields[$i]
-        $window.FindName("Q$key").Text = $Text.questions[$i]
+        $question = $Text.questions[$i]
+        if ($key -eq 'mode') { $question += " · " + $Text.capability.$Handoff }
+        $window.FindName("Q$key").Text = $question
         $control = $window.FindName($key)
         $control.ItemsSource = $Text.$key
         $control.SelectedIndex = 0
+        if ($Saved) {
+            $value = $Saved[$key]
+            $custom = $Saved.save_at -ne 60 -or $Saved.compact_at -ne 75 -or $Saved.after -ne 3
+            if (($key -eq 'time' -and $value -eq 'minutes') -or
+                ($key -eq 'mode' -and $custom -and $value -ne 'current')) { $value = 'custom' }
+            $control.SelectedIndex = [Array]::IndexOf($panel.$key, $value)
+        }
     }
     $confirm.Add_Click({ $window.DialogResult = $true })
     if ($window.ShowDialog() -ne $true) { return }
@@ -134,7 +144,8 @@ function Get-WorkSettings {
     if ($env:OS -ne 'Windows_NT' -or -not [Environment]::UserInteractive) {
         return @{status='unavailable'}
     }
-    $data = Show-WorkSettings $panel.$Lang
+    $saved = if ($Action -eq 'edit') { Read-Settings }
+    $data = Show-WorkSettings $panel.$Lang $saved
     if ($null -eq $data) { return @{status='cancelled'} }
     $remember = $data.remember
     $data.Remove('remember')
@@ -143,6 +154,9 @@ function Get-WorkSettings {
     $data.after = 3
     $data.minutes = if ($data.time -eq 'hour') { 60 } else { 0 }
     if ($Action -eq 'preview') { return $data + @{status='preview'} }
+    if ($data.mode -eq 'check') {
+        return $data + @{status='check_requested';handoff=$Handoff;remember=$remember}
+    }
     if ($data.mode -eq 'custom' -or $data.time -eq 'custom') {
         return $data + @{status='needs_input';remember=$remember}
     }
