@@ -21,3 +21,28 @@ Look for the original job ID, logs, output modification time or destination rece
 - For a scheduled run, verify the scheduler's enabled state, next run and timezone, then use run history and output to distinguish execution from delivery when due. Do not poll indefinitely for a future appointment.
 
 Host references when version-specific behavior matters include [Codex Goals](https://developers.openai.com/cookbook/examples/codex/using_goals_in_codex), [OpenClaw Goals](https://docs.openclaw.ai/tools/goal) and [OpenClaw background processes](https://docs.openclaw.ai/gateway/background-process).
+
+## Context controls
+
+Check what the agent can actually invoke. A command available to a human in the chat composer may have no corresponding model tool. Never type slash commands into a shell or send them as plain text expecting a state change.
+
+| Client | User-facing controls to check |
+| --- | --- |
+| [Codex CLI](https://developers.openai.com/codex/cli/slash-commands/) | `/status`, `/compact`, `/new` |
+| [OpenClaw](https://docs.openclaw.ai/concepts/compaction) | `/status`, `/compact`, `/new` |
+| [Claude Code](https://code.claude.com/docs/en/commands) | `/context`, `/compact` |
+| [Gemini CLI](https://geminicli.com/docs/reference/commands/) | `/compress` |
+
+- If the host shows remaining space, subtract that percentage from 100. Use a projected load only to prepare early. Recheck actual usage after limiting input. Do not assume a fixed window from a model name.
+- Prefer a session-scoped completion counter or distinct event IDs. Reconcile a host counter as an absolute value, never add it on each read. If starting mid-session with no reliable history, count observed completions from then on. A missing reading is unknown. Persist the last confirmed event across summaries.
+- If native compaction is unavailable at 75%, update the handoff, stop bulk input and use only small, necessary reads until the transfer threshold. A text summary cannot free window space. If there is no reliable measurement and no confirmed compression, follow the interval fallback in the skill.
+- Before transfer, finish or identify in-flight operations and preserve receipts. Use one key per task and source session. Mark the transfer pending before dispatch. After an uncertain response, look up that destination and key. Never start a second conversation as a retry. If the destination cannot read the file, use the minimal redacted summary in the same trusted scope.
+- On arrival, confirm the destination is fresh, the task matches, and no other session is acting on it. Acknowledge the key, check live state and perform the first outstanding action. If the same input overwhelms a fresh window before any progress, split or filter it. If that fails, report the specific obstacle instead of opening another chat.
+
+Suggested restart prompt, with the actual handoff included or linked:
+
+```text
+Continue the unfinished task using open-claw-continuous-work. Read the attached handoff.
+Verify the transfer key, workspace, limits, running jobs and completed writes.
+Acknowledge takeover, then perform the first unmet check. Keep the same context policy.
+```

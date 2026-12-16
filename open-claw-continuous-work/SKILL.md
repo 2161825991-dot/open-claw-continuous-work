@@ -1,6 +1,6 @@
 ---
 name: open-claw-continuous-work
-description: Carry a multi-step task through execution, recovery and verification across agent clients, including Codex and OpenClaw. Use for autonomous follow-through ("持续工作", "一直做到完成", "别每一步都问我", "keep going until done"), resuming interrupted work ("从断点继续"), or preparing a task handoff. For a status, plan or summary alone, stay within that request.
+description: Carry a multi-step task through execution, recovery and verification across agent clients, including Codex and OpenClaw. Use for autonomous follow-through ("持续工作", "一直做到完成", "别每一步都问我", "keep going until done"), resuming interrupted work ("从断点继续"), preparing a task handoff, or managing context pressure ("压缩上下文", "换新对话继续"). For a status, plan or summary alone, stay within that request.
 ---
 
 # Open Claw Continuous Work
@@ -51,9 +51,25 @@ Classify the last action before retrying.
 
 After several failed approaches, summarize what each ruled out. Try a genuinely different route if available. Respect time and cost limits. If no useful permitted path remains, report the narrow blocker and what would unblock it.
 
+## Manage the context window
+
+Apply these defaults to unfinished, authorized work. Honor user settings, host limits, pauses and budgets first. A new chat must never bypass a limit. Skip maintenance for a finished task.
+
+- Check at milestones, before large reads, after substantial output and after compaction. Use current window occupancy, including tool output, rather than cumulative usage or spend. Filter, page or cap results before importing them. Act early if the next load would cross a threshold.
+- At **60% used**, refresh the checkpoint. At **75%**, save first, then request native compaction once if callable. If a host compaction is already running, wait for its result. Verify the outcome and restore the task from the checkpoint before continuing. If the result stays unknown after a bounded check, do not repeat it. Use the no-compactor path. At **85%** without a working compactor, or on an overflow warning, switch to handoff immediately.
+- Count each distinct confirmed native compaction once per conversation, including automatic ones. Track the last event or host counter in the checkpoint. Never count an attempt, a summary in chat or a reboot. Check transfer conditions before any further compaction. After **3 confirmed compactions**, or sooner if compaction fails or leaves usage at or above 75%, summarize and transfer unfinished work. Avoid retry loops.
+- If usage is unknown, checkpoint every **10 work tool calls or 5 substantive exchanges**, whichever comes first. Reset both interval timers together only when an interval ends or compaction succeeds. Incidental notes do not reset them. If no native compaction is observable, transfer after **3 such intervals** without one. Keep this fallback count separate. A confirmed compaction resets the interval count.
+
+### Transfer to a fresh conversation
+
+1. Save and verify a short, self-contained handoff using the fields below. Include the context policy, source session, a unique transfer key and who owns the next action. Preserve task-wide limits and recent user corrections. Keep secrets and full histories out.
+2. If allowed by the user and host, automatically start **one fresh conversation** in the same trusted workspace with the handoff or accessible path, a direction to load this skill, verify live state and continue the first open item. Use a fresh context. Do not fork the full history, reset the source or spawn a parallel worker. If the old session can keep making changes independently, resolve that ownership before switching.
+3. Stop task actions in the source at dispatch. Look for acknowledgement from the destination, such as its first live check. Creation alone does not prove work resumed. If delivery is uncertain, check the same transfer key, avoid resending and report the pending state. The verified destination records takeover against that key, resets only its local counters and resumes. The source must not overwrite that acknowledgement. Do not chain transfers without progress.
+4. When automatic transfer is unavailable, provide the handoff and a paste-ready restart prompt. At a transfer threshold pause for takeover. Below it, keep working in small chunks. Treat unsupported commands as unavailable, never as successful actions. See [runtime checks](references/runtime.md#context-controls) when capabilities are uncertain.
+
 ## Checkpoint and resume
 
-Refresh a compact checkpoint at major transitions in long work, before a likely interruption, at a blocker or on request. For sustained work, reassess roughly every 20–30 minutes. Keep going after saving unless asked to pause.
+Refresh a compact checkpoint at major transitions in long work, before a likely interruption, at a blocker or on request. For sustained work, reassess roughly every 20–30 minutes. Continue after an ordinary checkpoint. During a transfer, follow the single-owner rule above.
 
 Reuse the task's existing handoff. If none exists and a durable handoff is useful and permitted, use one task-local `OPENCLAW_CONTEXT.md`. Check ownership first. Avoid overwriting unrelated notes, modifying shared tracked files or including private notes in commits. In a read-only or unsuitable workspace use a conversation summary. Replace stale details instead of appending a transcript.
 
@@ -61,6 +77,8 @@ Record only what the next session needs, in the user's preferred language. Omit 
 
 ```text
 Task and workspace / branch / target
+Session, usage or unknown, confirmed compactions, last event, fallback intervals
+Transfer key and state, next owner, remaining budget and user overrides
 Goal and remaining acceptance checks
 Constraints, preferences and material assumptions
 Checks passed / pending / blocked, evidence and input revision or scope
