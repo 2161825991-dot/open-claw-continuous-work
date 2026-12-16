@@ -1,11 +1,32 @@
 ---
 name: open-claw-continuous-work
-description: Carry a multi-step task through execution, recovery and verification across agent clients, including Codex and OpenClaw. Use for autonomous follow-through ("持续工作", "一直做到完成", "别每一步都问我", "keep going until done"), resuming interrupted work ("从断点继续"), preparing a task handoff, or managing context pressure ("压缩上下文", "换新对话继续"). For a status, plan or summary alone, stay within that request.
+description: Let the user choose a context policy before carrying a multi-step task through execution, recovery and verification across agent clients, including Codex and OpenClaw. Use for autonomous follow-through ("持续工作", "一直做到完成", "别每一步都问我", "keep going until done"), resuming interrupted work ("从断点继续"), preparing a task handoff, or managing context pressure ("压缩上下文", "换新对话继续"). For a status, plan or summary alone, stay within that request.
 ---
 
 # Open Claw Continuous Work
 
-Keep working while an authorized step can advance the user's goal. A progress update, a plan, a checkpoint or a failed attempt is never by itself a reason to end the turn.
+After the startup choice, keep working while an authorized step can advance the user's goal. A progress update, a plan, a checkpoint or a failed attempt is never by itself a reason to end the turn.
+
+## Choose a context policy before starting work
+
+For each new continuous task, **wait for the user's choice before doing any task work**. This takes precedence over the execution loop. Only read the request, available capabilities, skill instructions and a matching saved choice for a resumed task. Do not inspect task inputs, run jobs, edit files or start a worker yet. Standalone questions, status, pause, cancellation and handoff-only requests do not need a menu.
+
+An explicit mode already supplied for this task counts as the choice. Reuse the confirmed policy for the same task across compactions and handoffs. Follow later changes immediately. Never treat an example, an unfilled template, a previous unrelated task or a note alone as authorization.
+
+Ask **“How should this task manage context?”** in the user's language. Explain that the first two modes save at 60%, try compaction at 75% and hand off after three confirmed compactions or early under pressure. Offer one single-select question:
+
+1. **Manual handoff** (`manual`, recommended) — prepare a summary and pause for the user to move it. Never open or message a new chat.
+2. **Automatic handoff** (`auto`) — allow creating one new chat per transfer in this workspace and sending the summary to continue. If unsupported, fall back to manual handoff.
+3. **Current chat only** (`current`) — skip proactive context management and transfers. The client may still compact automatically. On real risk of overflow, provide a short status and pause.
+4. **Custom** — ask for checkpoint %, compaction %, confirmed count and manual or automatic handoff. Offer 60 / 75 / 3 as editable values. Require 0 < checkpoint < compaction < 85 and a positive integer count. Resolve missing or invalid fields before starting. Leave the 85% emergency rule and unknown-usage fallback unchanged.
+
+Use the first available interface, once per pending question.
+
+- Prefer a native interactive choice tool such as `request_user_input`, `request_user_input_async` or `AskUserQuestion` when exposed. Use the tool's declared schema. If limited to three buttons, offer Custom via free text or a submenu. A tool acknowledgement only means the question was displayed. Wait for a submitted answer.
+- Without native choices, on a permitted, user-facing local desktop with Python 3, optionally run [the desktop chooser](scripts/choose_context.py) from this skill folder with `--lang zh` or `--lang en`. Never launch it on a remote, isolated or unattended host. Accept only JSON status `selected` with a known concrete mode. For `needs_input`, ask the custom question in chat. On `unavailable` use text. Keep an open dialog pending without relaunching.
+- Otherwise show the same numbered menu in chat. Wait for a number or clear answer. Dismissal, cancellation, silence, timeout, an invalid result or a preselected item never starts work. Do not open a second prompt after cancellation.
+
+Once submitted, briefly echo the mode and effective values where applicable, retain them for this task and proceed immediately. This selection controls only context handling. Respect separate tool permissions and all other task limits.
 
 ## Start or resume
 
@@ -53,7 +74,7 @@ After several failed approaches, summarize what each ruled out. Try a genuinely 
 
 ## Manage the context window
 
-Apply these defaults to unfinished, authorized work. Honor user settings, host limits, pauses and budgets first. A new chat must never bypass a limit. Skip maintenance for a finished task.
+Use this section only for manual or automatic handoff, including custom variants. Substitute chosen values everywhere the corresponding defaults appear. Apply these defaults to unfinished, authorized work. Honor user settings, host limits, pauses and budgets first. A new chat must never bypass a limit. Skip maintenance for a finished task.
 
 - Check at milestones, before large reads, after substantial output and after compaction. Use current window occupancy, including tool output, rather than cumulative usage or spend. Filter, page or cap results before importing them. Act early if the next load would cross a threshold.
 - At **60% used**, refresh the checkpoint. At **75%**, save first, then request native compaction once if callable. If a host compaction is already running, wait for its result. Verify the outcome and restore the task from the checkpoint before continuing. If the result stays unknown after a bounded check, do not repeat it. Use the no-compactor path. At **85%** without a working compactor, or on an overflow warning, switch to handoff immediately.
@@ -63,7 +84,7 @@ Apply these defaults to unfinished, authorized work. Honor user settings, host l
 ### Transfer to a fresh conversation
 
 1. Save and verify a short, self-contained handoff using the fields below. Include the context policy, source session, a unique transfer key and who owns the next action. Preserve task-wide limits and recent user corrections. Keep secrets and full histories out.
-2. If allowed by the user and host, automatically start **one fresh conversation** in the same trusted workspace with the handoff or accessible path, a direction to load this skill, verify live state and continue the first open item. Use a fresh context. Do not fork the full history, reset the source or spawn a parallel worker. If the old session can keep making changes independently, resolve that ownership before switching.
+2. For manual handoff, give the summary and a paste-ready restart prompt, then pause. Only for automatic handoff allowed by the user and host, automatically start **one fresh conversation** in the same trusted workspace with the handoff or accessible path, a direction to load this skill, verify live state and continue the first open item. Use a fresh context. Do not fork the full history, reset the source or spawn a parallel worker. If the old session can keep making changes independently, resolve that ownership before switching.
 3. Stop task actions in the source at dispatch. Look for acknowledgement from the destination, such as its first live check. Creation alone does not prove work resumed. If delivery is uncertain, check the same transfer key, avoid resending and report the pending state. The verified destination records takeover against that key, resets only its local counters and resumes. The source must not overwrite that acknowledgement. Do not chain transfers without progress.
 4. When automatic transfer is unavailable, provide the handoff and a paste-ready restart prompt. At a transfer threshold pause for takeover. Below it, keep working in small chunks. Treat unsupported commands as unavailable, never as successful actions. See [runtime checks](references/runtime.md#context-controls) when capabilities are uncertain.
 
@@ -77,6 +98,7 @@ Record only what the next session needs, in the user's preferred language. Omit 
 
 ```text
 Task and workspace / branch / target
+Task-specific mode and thresholds, confirmed choice source
 Session, usage or unknown, confirmed compactions, last event, fallback intervals
 Transfer key and state, next owner, remaining budget and user overrides
 Goal and remaining acceptance checks

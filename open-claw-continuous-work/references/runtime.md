@@ -24,6 +24,8 @@ Host references when version-specific behavior matters include [Codex Goals](htt
 
 ## Context controls
 
+Use the confirmed task policy from the skill. The thresholds below refer to manual and automatic presets. Apply custom thresholds in their place. Skip proactive management in current-chat mode.
+
 Check what the agent can actually invoke. A command available to a human in the chat composer may have no corresponding model tool. Never type slash commands into a shell or send them as plain text expecting a state change.
 
 | Client | User-facing controls to check |
@@ -44,5 +46,5 @@ Suggested restart prompt, with the actual handoff included or linked:
 ```text
 Continue the unfinished task using open-claw-continuous-work. Read the attached handoff.
 Verify the transfer key, workspace, limits, running jobs and completed writes.
-Acknowledge takeover, then perform the first unmet check. Keep the same context policy.
+Acknowledge takeover, then perform the first unmet check. Keep the same confirmed context policy and remaining task budget.
 ```
