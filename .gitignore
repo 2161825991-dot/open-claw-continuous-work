@@ -1,2 +1,14 @@
-.DS_Store
+# Local task notes and preferences
 OPENCLAW_CONTEXT.md
+.config/open-claw-continuous-work/
+
+# Generated files
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.zip
+
+# Desktop metadata
+.DS_Store
+Thumbs.db
+Desktop.ini
